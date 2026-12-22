@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Calc</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #222037;
+    --paper: #fff6de;
+    --violet: #a9a0ee;
+    --orange: #ff9568;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 28px 22px 36px;
+    color: var(--ink);
+    font: 16px ui-monospace, Consolas, monospace;
+    background-color: #e2defa;
+    background-image: linear-gradient(#51479920 1px, transparent 1px),
+      linear-gradient(90deg, #51479920 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  main {
+    width: min(100%, 422px);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 18px;
+    box-shadow: 9px 9px 0 var(--ink);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 2px solid var(--ink);
+    border-radius: 15px 15px 0 0;
+    background: var(--violet);
+  }
+  h1 { margin: 0; font: 800 22px system-ui, sans-serif; letter-spacing: -.05em; }
+  .lights { display: flex; gap: 6px; }
+  .lights i { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paper); }
+  .lights i:first-child { background: var(--orange); }
+  .panel { padding: clamp(14px, 4vw, 24px); }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 111px;
+    margin-bottom: 20px;
+    padding: 12px 15px;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background: repeating-linear-gradient(0deg, #ffffff0c 0 1px, transparent 1px 4px), #282541;
+    color: #fff2bc;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  #pending { min-height: 19px; color: #cdc3ff; font-size: 14px; }
+  output { display: block; font-size: clamp(24px, 8vw, 37px); font-weight: 700; overflow-wrap: anywhere; }
+  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  button {
+    min-height: clamp(46px, 10vw, 55px);
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: #fffdf4;
+    box-shadow: 0 3px 0 var(--ink);
+    color: inherit;
+    font: 700 21px ui-monospace, Consolas, monospace;
+    cursor: pointer;
+  }
+  button:hover { background: #f5efd9; }
+  button:active, button.is-pressed { transform: translateY(3px); box-shadow: none; }
+  button:focus-visible { outline: 3px solid #5141aa; outline-offset: 3px; }
+  .utility { background: #e8dfcc; font-size: 16px; }
+  .operator { background: #c7bdfa; }
+  .operator:hover { background: #b3a4f6; }
+  .equals { background: var(--orange); }
+  .equals:hover { background: #ff8250; }
+  .wide { grid-column: span 2; }
+  footer { margin-top: 20px; font-size: 11px; line-height: 1.5; text-align: center; }
+  kbd { font: inherit; font-weight: 700; }
+</style>
+<main>
+  <header>
+    <h1>Pocket Calc</h1>
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+  </header>
+  <div class="panel">
+    <div class="screen">
+      <div id="pending" aria-hidden="true"></div>
+      <output id="display" aria-label="Calculator display">0</output>
+    </div>
+    <div class="keys" id="keys">
+      <button class="utility wide" data-key="Escape" aria-label="Clear">AC</button>
+      <button class="utility" data-key="Backspace" aria-label="Delete last digit">⌫</button>
+      <button class="operator" data-key="/" aria-label="Divide">÷</button>
+      <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+      <button class="operator" data-key="*" aria-label="Multiply">×</button>
+      <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+      <button class="operator" data-key="-" aria-label="Subtract">−</button>
+      <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+      <button class="operator" data-key="+" aria-label="Add">+</button>
+      <button class="wide" data-key="0">0</button><button data-key="." aria-label="Decimal point">.</button>
+      <button class="equals" data-key="=" aria-label="Equals">=</button>
+    </div>
+    <footer><kbd>Enter</kbd> to calculate &middot; <kbd>Esc</kbd> to clear</footer>
+  </div>
+</main>
+<script>
+  const display = document.querySelector('#display');
+  const pending = document.querySelector('#pending');
+  const operators = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  let entry = '0';
+  let left = null;
+  let operator = null;
+  let freshEntry = true;
+
+  function calculate() {
+    const right = Number(entry);
+    let result;
+    switch (operator) {
+      case '+': result = left + right; break;
+      case '-': result = left - right; break;
+      case '*': result = left * right; break;
+      case '/': result = left / right; break;
+    }
+    entry = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Error';
+    left = null;
+    operator = null;
+    freshEntry = true;
+  }
+
+  function press(key) {
+    if (key === 'Escape') {
+      entry = '0';
+      left = null;
+      operator = null;
+      freshEntry = true;
+    } else if (/^[0-9.]$/.test(key)) {
+      if (freshEntry) entry = '0';
+      freshEntry = false;
+      if (key === '.') {
+        if (!entry.includes('.')) entry += '.';
+      } else if (entry.length < 14) {
+        entry = entry === '0' ? key : entry + key;
+      }
+    } else if (key === 'Backspace' && !freshEntry) {
+      entry = entry.slice(0, -1) || '0';
+    } else if (key in operators && entry !== 'Error') {
+      if (operator && !freshEntry) calculate();
+      if (entry !== 'Error') {
+        left = Number(entry);
+        operator = key;
+        freshEntry = true;
+      }
+    } else if (key === '=' && operator && !freshEntry) {
+      calculate();
+    }
+    display.textContent = entry;
+    pending.textContent = operator ? `${left} ${operators[operator]}` : '';
+  }
+
+  document.querySelector('#keys').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) press(button.dataset.key);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const key = event.key === 'Enter' ? '=' : event.key;
+    if (!/^[0-9.+*/=\-]$/.test(key) && key !== 'Escape' && key !== 'Backspace') return;
+    event.preventDefault();
+    press(key);
+  });
+</script>
+</html>
